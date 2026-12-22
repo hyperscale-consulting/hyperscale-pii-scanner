@@ -187,10 +187,44 @@ table, row and cell), then each section's headers and footers, including
 first-page and even-page variants and tables inside them. A header linked to
 the previous section is read once. Footnotes, endnotes, comments and text
 boxes are not read. Excel: every non-empty cell,
-sheet by sheet, using cached values rather than formulas. Files are untrusted
-input: a 50 MB size cap, a declared-uncompressed-size cap of 250 MB checked
-before parsing, XML entity resolution disabled in python-docx, an entity-safe
-parser plus defusedxml in openpyxl. Parsing failures raise `ValueError`.
+sheet by sheet, using cached values rather than formulas.
+
+An Excel segment also carries `sheet`, the sheet's position in the workbook
+from 1 (chart sheets count), and `cell`, its coordinate. Use them where the
+label will not do: a sheet title is free text from the file, may name a person,
+and need not be unique.
+
+```python
+found = doc.segment_at(hit.start)
+found.sheet, found.cell  # 2, "B20"
+```
+
+Files are untrusted input. A file that cannot be parsed, or is over a limit
+below, raises `ValueError`. The message never holds text from the file, and
+neither does the traceback.
+
+| Limit | Word | Excel |
+|---|---|---|
+| File size | 50 MB | 50 MB |
+| Unpacked, as declared | 250 MB | 250 MB |
+| Unpacked XML (pictures do not count) | 64 MB | 64 MB |
+| Parts in the package | 5,000 | 5,000 |
+| XML elements | 2,000,000 | 2,000,000, about 1,000,000 cells with values |
+| Elements other than cells | | 250,000 |
+| Text read, with repeats | 16,777,216 characters | 16,777,216 characters |
+| Paragraphs or cells with text | 1,000,000 | 1,000,000 |
+
+The parts are checked before python-docx or openpyxl reads them, and those get
+a copy holding only what passed. The checks matter because a file of a few KB
+can hold a parser for minutes, and no thread or in-process timeout can interrupt
+it. The slowest file found that passes them takes about 16 s of CPU on an Apple
+M-series laptop, so extract uploads in a background task, not in a request.
+
+A workbook is refused if a sheet it lists is missing, damaged or saved as
+"Strict Open XML", rather than read without that sheet. openpyxl is pinned to
+one version because the checks follow its internals. Reading a workbook
+turns off openpyxl's Python warnings for the whole process, as they can hold
+cell values.
 
 PDF: the text layer of each page, one segment per page (`page 3`), read with
 pypdf. Only text is read: pictures, and pages that are scans, are not. A page
@@ -204,7 +238,10 @@ text. A PDF that opens without a password is read, whatever its encryption
 (the extra installs `pypdf[crypto]` for AES). A PDF that needs a password,
 bytes that are not a PDF, a PDF of more than 1,000 pages, and one with more
 than 32 MB of page content to read (counted per page, so a stream shared by
-many pages counts for each) raise `ValueError`.
+many pages counts for each) or 16,777,216 characters of text raise `ValueError`. These limits do not bound the
+time as tightly as those for Word and Excel: a crafted PDF of under 200 KB can
+take minutes of CPU. Extract PDFs from people you do not trust in a process you
+can end.
 
 For tests, `hyperscale.pii_scanner.testing.pdf_bytes(["page text", None])`
 builds a small PDF in code (`None` is a page with no text), so fixtures keep

@@ -14,3 +14,14 @@ or by email to andy@hyperscale.consulting. Include a description of the issue,
 the steps to reproduce it and the versions affected.
 
 You should receive an acknowledgement within three working days.
+
+## Untrusted files
+
+`extract_text` is meant for files from people you do not trust. A Word or Excel
+file that makes it use far more time or memory than the limits in the
+[README](README.md#document-extraction-optional) suggest, text that it leaves
+out without an error or a note in the README, and text from a file in an error
+message are security issues: please report them as above.
+
+A crafted PDF can still take minutes of CPU within the current limits. Extract
+PDFs in a process you can end.

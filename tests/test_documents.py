@@ -1,6 +1,7 @@
 import io
 import zipfile
 from pathlib import Path
+from typing import Literal
 
 import docx
 import openpyxl
@@ -138,6 +139,15 @@ def test_corrupt_document_raises_value_error():
         extract_text(buf.getvalue(), kind="docx")
     with pytest.raises(ValueError, match="could not parse"):
         extract_text(buf.getvalue(), kind="xlsx")
+
+
+@pytest.mark.parametrize("kind", ["docx", "xlsx"])
+def test_a_zip_with_a_damaged_directory_raises_value_error(
+    kind: Literal["docx", "xlsx"],
+):
+    data = _docx(["Hello"]).replace(b"PK\x01\x02", b"PK\x00\x00")
+    with pytest.raises(ValueError, match="could not parse"):
+        extract_text(data, kind=kind)
 
 
 def test_openpyxl_uses_defusedxml():

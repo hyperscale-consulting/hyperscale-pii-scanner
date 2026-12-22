@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- `extract_text` could be held for minutes by a crafted Excel or Word file of a
+  few KB. The parts of both are now checked before openpyxl or python-docx reads
+  them, and those get a copy holding only what passed. New limits: 64 MB of
+  unpacked XML, 2,000,000 XML elements, 5,000 parts, and 16,777,216 characters
+  or 1,000,000 cells or paragraphs of text read. See the README.
+- Reading a Word file no longer takes time that grows with the square of its
+  rows, cells, tables, tabs, or sections sharing a header.
+- Error messages and tracebacks from `extract_text` no longer hold text from
+  the file, and openpyxl's warnings, which can, are turned off.
+
+### Added
+
+- `Segment.sheet` and `Segment.cell`: for Excel, the sheet's position in the
+  workbook and the cell's coordinate. `ExtractedText.segment_at(offset)` returns
+  the segment that `locate` labels.
+
+### Changed
+
+- A workbook is refused if a sheet it lists is missing from the file or saved as
+  "Strict Open XML". Both were passed over in silence.
+- openpyxl is pinned to 3.1.5, as the checks follow its internals.
+
+### Fixed
+
+- Excel cells outside the size a sheet declares, in rows out of order, or with a
+  repeated coordinate are read. They were left out in silence.
+- Word tables with rows or cells inside content controls are read. They made the
+  whole document unreadable.
+
 ## [0.3.0] - 2026-11-19
 
 ### Added
