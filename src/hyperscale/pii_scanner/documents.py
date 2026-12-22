@@ -3,7 +3,8 @@
 Install with ``hyperscale-pii-scanner[documents]``. Every file is treated as
 untrusted input. Word and Excel files are checked before python-docx or openpyxl
 sees them, and those get a copy holding only the parts that passed: see
-``_packages`` and ``_workbooks``. A PDF is read from its text layer only: a page
+``_packages`` and ``_workbooks``. The work of a PDF is added up as it is read:
+see ``_pdfs``. A PDF is read from its text layer only: a page
 with no text (a scan, say) is reported in ``pages_without_text``, never guessed
 at. Error messages never hold text from the file.
 """
@@ -26,6 +27,7 @@ try:
     import docx
     import pypdf
 
+    from hyperscale.pii_scanner import _pdfs
     from hyperscale.pii_scanner import _workbooks
 except ImportError as exc:  # pragma: no cover - exercised only without the extra
     raise ImportError(
@@ -55,9 +57,9 @@ MAX_SEGMENTS = 1_000_000
 MAX_WORD_ELEMENTS = 2_000_000
 MAX_WORD_DEPTH = 256
 MAX_PDF_PAGES = 1000
-# Decoded content-stream bytes read across the whole PDF, counted once per
-# page that uses a stream: a page cap alone lets one shared stream multiply.
-MAX_PDF_CONTENT_BYTES = 32 * 1024 * 1024
+# Over the whole PDF, in bytes of content, counted for every page that uses it.
+# Fonts, forms and strings count for more: see _pdfs.
+MAX_PDF_WORK = 32 * 1024 * 1024
 SEPARATOR = "\n"
 
 Kind = Literal["docx", "xlsx", "pdf"]
@@ -166,12 +168,28 @@ class _Builder:
 _W: Final = "{http://schemas.openxmlformats.org/wordprocessingml/2006/main}"
 _P: Final = _W + "p"
 _R: Final = _W + "r"
-_HYPERLINK: Final = _W + "hyperlink"
 _TABLE: Final = _W + "tbl"
 _ROW: Final = _W + "tr"
 _CELL: Final = _W + "tc"
 _REL_ID: Final = (
     "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+)
+# What can stand between a paragraph and its runs. Not w:del or w:moveFrom, whose
+# text is no longer there.
+_AROUND_RUNS: Final = tuple(
+    _W + name
+    for name in (
+        "bdo",
+        "customXml",
+        "dir",
+        "fldSimple",
+        "hyperlink",
+        "ins",
+        "moveTo",
+        "sdt",
+        "sdtContent",
+        "smartTag",
+    )
 )
 # What python-docx takes as the text of a run. str() of each is its text.
 _RUN_TEXT: Final = tuple(
@@ -199,13 +217,20 @@ class _Cell:
 
 
 def _paragraph_text(p: etree._Element) -> str:  # pyright: ignore[reportPrivateUsage]
-    """What python-docx's ``Paragraph.text`` gives. Its searches for several
-    tags at once take time that grows with the square of the matches."""
+    """The text of a paragraph as it reads with tracked changes accepted.
+    python-docx's ``Paragraph.text`` leaves out everything in ``_AROUND_RUNS``
+    but hyperlinks, and takes time that grows with the square of the runs."""
 
     parts: list[str] = []
-    for child in p.iterchildren(_R, _HYPERLINK):
-        for run in (child,) if child.tag == _R else child.iterchildren(_R):
-            parts.extend(str(item) for item in run.iterchildren(*_RUN_TEXT))
+    open_ = [p.iterchildren(_R, *_AROUND_RUNS)]
+    while open_:
+        child = next(open_[-1], None)
+        if child is None:
+            open_.pop()
+        elif child.tag == _R:
+            parts.extend(str(item) for item in child.iterchildren(*_RUN_TEXT))
+        else:
+            open_.append(child.iterchildren(_R, *_AROUND_RUNS))
     return "".join(parts)
 
 
@@ -341,6 +366,7 @@ def _extract_xlsx(data: bytes) -> ExtractedText:
 def _open_pdf(data: bytes) -> pypdf.PdfReader:
     if not data.startswith(b"%PDF-"):
         raise ValueError("file is not a PDF")
+    _pdfs.silence_log()
     try:
         reader = pypdf.PdfReader(io.BytesIO(data))
         locked = reader.is_encrypted and not reader.decrypt("")
@@ -357,15 +383,7 @@ def _open_pdf(data: bytes) -> pypdf.PdfReader:
 def _extract_pdf(reader: pypdf.PdfReader) -> ExtractedText:
     builder = _Builder()
     without_text: list[int] = []
-    budget = MAX_PDF_CONTENT_BYTES
-    for number, page in enumerate(reader.pages, start=1):
-        contents = page.get_contents()
-        budget -= len(contents.get_data()) if contents is not None else 0
-        if budget < 0:
-            raise UnreadablePackage(
-                f"content is larger than {MAX_PDF_CONTENT_BYTES} bytes to read"
-            )
-        text = page.extract_text()
+    for number, text in enumerate(_pdfs.page_texts(reader, MAX_PDF_WORK), start=1):
         # A page with no letter or digit (blank, dots, control characters from
         # an unmapped font) has nothing readable: a scan, as far as we know.
         if not any(c.isalnum() for c in text):

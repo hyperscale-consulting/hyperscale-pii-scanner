@@ -40,6 +40,7 @@ from openpyxl.packaging.relationship import get_rels_path  # pyright: ignore[rep
 from openpyxl.reader.excel import ExcelReader
 from openpyxl.utils import get_column_letter
 from openpyxl.worksheet._read_only import ReadOnlyWorksheet
+from openpyxl.worksheet._reader import VALUE_TAG
 from openpyxl.worksheet._reader import WorkSheetParser
 from openpyxl.xml.constants import ARC_STYLE
 from openpyxl.xml.constants import PKG_REL_NS
@@ -131,7 +132,7 @@ def _cells(sheet: Any) -> Iterator[tuple[int, int, object]]:
 
     workbook = sheet.parent
     with sheet._get_source() as source:
-        parser = WorkSheetParser(
+        parser = _Parser(
             source,
             sheet._shared_strings,
             data_only=True,
@@ -147,6 +148,17 @@ def _cells(sheet: Any) -> Iterator[tuple[int, int, object]]:
                 if not 0 < cell["row"] <= MAX_ROWS:
                     raise UnreadablePackage("a row Excel does not have")
                 yield cell["column"], cell["row"], cell["value"]
+
+
+class _Parser(WorkSheetParser):
+    """Reads a number too large to be a date as the number. openpyxl gives
+    "#VALUE!" if its cell is formatted as a date, and an NHS number is one."""
+
+    def parse_cell(self, element: Any) -> dict[str, Any]:
+        cell = cast("Any", super()).parse_cell(element)
+        if cell["data_type"] == "e" and element.get("t", "n") == "n":
+            cell["value"] = element.findtext(VALUE_TAG)
+        return cell
 
 
 def _column(cell: dict[str, Any]) -> int:

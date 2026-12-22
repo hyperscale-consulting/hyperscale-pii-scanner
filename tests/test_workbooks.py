@@ -647,7 +647,7 @@ def test_warnings_do_not_reach_the_logs(caplog: pytest.LogCaptureFixture):
     try:
         with warnings.catch_warnings():
             warnings.simplefilter("always")
-            assert _read(data)[1] == ("sheet One, cell A2", "#VALUE!")
+            assert _read(data)[1] == ("sheet One, cell A2", "9434765919")
     finally:
         logging.captureWarnings(False)
     assert caplog.records == []
@@ -777,6 +777,30 @@ def test_a_segment_carries_the_position_of_its_sheet():
     assert [s.sheet for s in doc.segments] == [1, 2]
     found = doc.segment_at(doc.text.index("second"))
     assert (found.sheet, found.cell) == (2, "A1")
+
+
+@pytest.mark.parametrize("format_", ["dd/mm/yyyy", "[h]:mm"])
+@pytest.mark.parametrize("number", ["9434765919", "-9434765919"])
+def test_a_number_that_cannot_be_a_date_is_read_as_the_number(
+    format_: str, number: str
+):
+    """openpyxl gives "#VALUE!" for one in a cell formatted as a date."""
+
+    data = xlsx(
+        {
+            STYLES: styles(
+                number_format(format_), xfs='<xf numFmtId="0"/><xf numFmtId="164"/>'
+            ),
+            SHEET: sheet(
+                f'<row><c s="1"><v>{number}</v></c><c s="1"><v>45000</v></c>'
+                '<c t="e"><v>#VALUE!</v></c></row>'
+            ),
+        }
+    )
+    values = [text for _, text in _read(data)]
+    assert values[1] == number
+    assert values[2] in ("2023-03-15 00:00:00", "45000 days, 0:00:00")
+    assert values[3] == "#VALUE!"
 
 
 # --- upgrading ---

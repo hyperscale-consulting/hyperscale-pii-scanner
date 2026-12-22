@@ -65,6 +65,12 @@ SHAPES: dict[str, Callable[[int], bytes]] = {
     "deep nesting": lambda n: packages.docx(
         "<w:hyperlink>" * (n // 4) + paragraph() * n + "</w:hyperlink>" * (n // 4)
     ),
+    "runs in content controls": lambda n: packages.docx(
+        f"<w:p>{control('<w:r><w:t>x</w:t></w:r>') * n}</w:p>"
+    ),
+    "nested content controls": lambda n: packages.docx(
+        "<w:p>" + "<w:smartTag>" * (n // 4) + "</w:smartTag>" * (n // 4) + "</w:p>"
+    ),
     "sections": lambda n: packages.docx(section() * n),
     "sections sharing a header": lambda n: packages.docx(
         section(header_reference("h1")) * n, headers={"h1": paragraph("") * n}
@@ -359,6 +365,44 @@ def test_everything_python_docx_reads_as_text_is_read():
     expected = docx.Document(io.BytesIO(data)).paragraphs[0].text
     assert expected.count("a\t b\nc\nd-\te") == 4
     assert _read(data) == [("paragraph 1", expected)]
+
+
+def _run(text: str) -> str:
+    return f"<w:r><w:t>{text}</w:t></w:r>"
+
+
+@pytest.mark.parametrize(
+    "wrapped",
+    [
+        f'<w:ins w:id="1" w:author="A">{_run("943 476")}</w:ins>',
+        f'<w:moveTo w:id="1" w:author="A">{_run("943 476")}</w:moveTo>',
+        control(_run("943 476")),
+        control(f"<w:hyperlink>{_run('943 476')}</w:hyperlink>"),
+        f"<w:hyperlink><w:ins>{_run('943')}</w:ins>{_run(' 476')}</w:hyperlink>",
+        f'<w:smartTag w:element="place">{_run("943 476")}</w:smartTag>',
+        f'<w:customXml w:element="x">{_run("943 476")}</w:customXml>',
+        f'<w:fldSimple w:instr="AUTHOR">{_run("943 476")}</w:fldSimple>',
+        f'<w:dir w:val="ltr"><w:bdo w:val="ltr">{_run("943 476")}</w:bdo></w:dir>',
+    ],
+)
+def test_text_python_docx_passes_over_in_a_paragraph_is_read(wrapped: str):
+    data = packages.docx(f"<w:p>{_run('NHS ')}{wrapped}{_run(' 5919')}</w:p>")
+    assert _read(data) == [("paragraph 1", "NHS 943 476 5919")]
+
+
+def test_deleted_and_moved_away_text_is_not_read():
+    deleted = '<w:del w:id="1"><w:r><w:delText>old</w:delText></w:r></w:del>'
+    moved = f'<w:moveFrom w:id="2">{_run("gone")}</w:moveFrom>'
+    data = packages.docx(f"<w:p>{_run('a')}{deleted}{moved}{_run('b')}</w:p>")
+    assert _read(data) == [("paragraph 1", "ab")]
+
+
+def test_a_text_box_in_a_control_is_read_once():
+    box = (
+        f"<w:r><w:pict><w:txbxContent>{paragraph('box')}</w:txbxContent></w:pict></w:r>"
+    )
+    data = packages.docx(f"<w:p>{_run('a')}{control(box)}</w:p>")
+    assert _read(data) == [("paragraph 1", "a"), ("paragraph 2", "box")]
 
 
 def test_a_picture_reads():

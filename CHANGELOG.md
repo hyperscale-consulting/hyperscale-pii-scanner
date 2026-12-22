@@ -16,8 +16,13 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
   or 1,000,000 cells or paragraphs of text read. See the README.
 - Reading a Word file no longer takes time that grows with the square of its
   rows, cells, tables, tabs, or sections sharing a header.
+- A crafted PDF of a few KB could do the same, by drawing one form or naming one
+  font very many times, or use GBs of memory. The work of page content, forms and
+  fonts is now limited over the whole file, in place of the limit of 32 MB of
+  page content, and so are the fonts a page holds at once.
 - Error messages and tracebacks from `extract_text` no longer hold text from
-  the file, and openpyxl's warnings, which can, are turned off.
+  the file. openpyxl's warnings and pypdf's log, which can, are turned off for
+  the whole process.
 
 ### Added
 
@@ -29,12 +34,19 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 - A workbook is refused if a sheet it lists is missing from the file or saved as
   "Strict Open XML". Both were passed over in silence.
-- openpyxl is pinned to 3.1.5, as the checks follow its internals.
+- openpyxl is pinned to 3.1.5 and pypdf held to 7.1.x, as the checks follow
+  their internals.
 
 ### Fixed
 
 - Excel cells outside the size a sheet declares, in rows out of order, or with a
   repeated coordinate are read. They were left out in silence.
+- A number too large to be a date, in an Excel cell formatted as a date, is read.
+  It read as `#VALUE!`, so an NHS number there was missed.
+- Word text in tracked insertions and moves, and in content controls, smart tags
+  and simple fields within a paragraph, is read. It was left out in silence.
+- A PDF page that draws more than 5,000 forms is read in full or refused. The rest
+  were left out in silence.
 - Word tables with rows or cells inside content controls are read. They made the
   whole document unreadable.
 

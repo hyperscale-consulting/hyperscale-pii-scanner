@@ -185,9 +185,12 @@ Word: every paragraph in the body in document order, including paragraphs
 inside tables, nested tables and content controls (labelled by their innermost
 table, row and cell), then each section's headers and footers, including
 first-page and even-page variants and tables inside them. A header linked to
-the previous section is read once. Footnotes, endnotes, comments and text
-boxes are not read. Excel: every non-empty cell,
-sheet by sheet, using cached values rather than formulas.
+the previous section is read once. Tracked changes read as if accepted: inserted
+text is read, and deleted text, which is still in the file, is not. Text boxes
+are read as paragraphs, twice if Word saved a second copy for older versions.
+Footnotes, endnotes and comments are not read. Excel: every non-empty cell,
+sheet by sheet, using cached values rather than formulas. A number too large to
+be a date is read as the number, even in a cell formatted as a date.
 
 An Excel segment also carries `sheet`, the sheet's position in the workbook
 from 1 (chart sheets count), and `cell`, its coordinate. Use them where the
@@ -237,11 +240,15 @@ that carries some real text, such as a stamped page number, counts as having
 text. A PDF that opens without a password is read, whatever its encryption
 (the extra installs `pypdf[crypto]` for AES). A PDF that needs a password,
 bytes that are not a PDF, a PDF of more than 1,000 pages, and one with more
-than 32 MB of page content to read (counted per page, so a stream shared by
-many pages counts for each) or 16,777,216 characters of text raise `ValueError`. These limits do not bound the
-time as tightly as those for Word and Excel: a crafted PDF of under 200 KB can
-take minutes of CPU. Extract PDFs from people you do not trust in a process you
-can end.
+than 16,777,216 characters of text raise `ValueError`.
+
+So does a PDF that is too much work to read. Page content, the forms it draws
+and the fonts it names are added up each time a page uses them, to at most the
+work of about 32 MB of plain content. The heaviest of 36 real PDFs tried used a
+fifth of that. The slowest crafted PDF found within the limit takes about 40 s
+of CPU on the same laptop. A page may also not hold too many large fonts at once.
+pypdf is held to 7.1.x because these sums follow its internals, and its log is
+turned off for the whole process, as it can hold text from the file.
 
 For tests, `hyperscale.pii_scanner.testing.pdf_bytes(["page text", None])`
 builds a small PDF in code (`None` is a page with no text), so fixtures keep

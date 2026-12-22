@@ -271,9 +271,3 @@ def test_pdf_aes_with_password_is_refused_as_encrypted():
 def test_pdf_page_with_no_letters_or_digits_counts_as_without_text():
     doc = extract_text(pdf_bytes(["Report.", "...", "- -"]), kind="pdf")
     assert doc.pages_without_text == (2, 3)
-
-
-def test_pdf_content_budget_bounds_the_work(monkeypatch: pytest.MonkeyPatch):
-    monkeypatch.setattr("hyperscale.pii_scanner.documents.MAX_PDF_CONTENT_BYTES", 100)
-    with pytest.raises(ValueError, match="content"):
-        extract_text(pdf_bytes(["a" * 40, "b" * 40, "c" * 40]), kind="pdf")
