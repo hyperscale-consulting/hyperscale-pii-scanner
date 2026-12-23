@@ -7,6 +7,8 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.1] - 2026-12-23
+
 ### Security
 
 - pypdf is now 7.2.x, which fixes CVE-2026-150312: a crafted character map in a
