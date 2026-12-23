@@ -167,4 +167,4 @@ def test_pypdf_logs_nothing_from_the_file(caplog: pytest.LogCaptureFixture):
 
 def test_pypdf_is_a_version_the_limits_were_checked_against():
     # See the note at the top of _pdfs.py before changing this.
-    assert importlib.metadata.version("pypdf").startswith("7.1.")
+    assert importlib.metadata.version("pypdf").startswith("7.2.")

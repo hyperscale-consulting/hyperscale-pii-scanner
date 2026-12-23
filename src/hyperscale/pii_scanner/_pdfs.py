@@ -5,7 +5,7 @@ times, or name one font on every page, and pypdf reads each again every time.
 Each page's content, forms and fonts are added up here before pypdf reads them,
 over the whole file, and the file is refused when the total passes the limit.
 
-The sums follow the code of pypdf 7.1, which is why pyproject.toml holds it
+The sums follow the code of pypdf 7.2, which is why pyproject.toml holds it
 there. Before allowing another minor version, read again:
 ``PageObject._extract_text`` and ``extract_xform_text`` (what is read, and how
 often), ``Font.from_font_resource`` and ``_cmap.get_encoding`` (what a font
@@ -184,7 +184,7 @@ def _parts_size(font: object) -> int:
     descendants = _entry(font, "/DescendantFonts")
     descendant = None
     if isinstance(descendants, ArrayObject) and descendants:
-        if len(descendants) > 1:  # the format allows one; pypdf reads them all
+        if len(descendants) > 1:  # the format allows one
             raise UnreadablePackage("a font with more than one descendant")
         descendant = _resolved(descendants[0])
     size = _size(_entry(font, "/ToUnicode"))

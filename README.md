@@ -247,7 +247,7 @@ and the fonts it names are added up each time a page uses them, to at most the
 work of about 32 MB of plain content. The heaviest of 36 real PDFs tried used a
 fifth of that. The slowest crafted PDF found within the limit takes about 40 s
 of CPU on the same laptop. A page may also not hold too many large fonts at once.
-pypdf is held to 7.1.x because these sums follow its internals, and its log is
+pypdf is held to 7.2.x because these sums follow its internals, and its log is
 turned off for the whole process, as it can hold text from the file.
 
 For tests, `hyperscale.pii_scanner.testing.pdf_bytes(["page text", None])`

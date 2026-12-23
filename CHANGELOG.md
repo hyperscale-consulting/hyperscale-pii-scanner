@@ -7,6 +7,15 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+### Security
+
+- pypdf is now 7.2.x, which fixes CVE-2026-150312: a crafted character map in a
+  PDF could use a lot of memory. The work limits were checked against it.
+
+### Fixed
+
+- PDF text has fewer spaces inside words, as pypdf 7.2 places words better.
+
 ## [0.4.0] - 2026-12-22
 
 ### Security
